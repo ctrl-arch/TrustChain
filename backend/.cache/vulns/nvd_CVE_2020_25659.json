@@ -1,1 +1,1 @@
-{"timestamp": 1776964823.4512599, "result": {"description": "python-cryptography 3.2 is vulnerable to Bleichenbacher timing attacks in the RSA decryption API, via timed processing of valid PKCS#1 v1.5 ciphertext.", "cwes": [{"id": "CWE-385", "name": null}]}}
+{"timestamp": 1777994625.5263457, "result": {"description": "python-cryptography 3.2 is vulnerable to Bleichenbacher timing attacks in the RSA decryption API, via timed processing of valid PKCS#1 v1.5 ciphertext.", "cwes": [{"id": "CWE-385", "name": null}]}}

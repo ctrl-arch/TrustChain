@@ -1,0 +1,1 @@
+{"timestamp": 1778053444.8805711, "result": {"description": "math.js before 3.17.0 had an arbitrary code execution in the JavaScript engine. Creating a typed function with JavaScript code in the name could result arbitrary execution.", "cwes": [{"id": "CWE-94", "name": null}, {"id": "CWE-94", "name": null}]}}

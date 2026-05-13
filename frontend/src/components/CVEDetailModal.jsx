@@ -1,7 +1,23 @@
 import React from 'react';
 
-export default function CVEDetailModal({ vuln, onClose, onBack }) {
+export default function CVEDetailModal({ vuln, dep, onClose, onBack }) {
     const metrics = vuln.cvss_metrics || {};
+    const primaryReference = vuln.references?.[0]?.url || (vuln.id?.startsWith('CVE-') ? `https://nvd.nist.gov/vuln/detail/${vuln.id}` : '');
+    const epssReference = 'https://www.first.org/epss/';
+    const usageLabel = dep?.reachability?.display_label || 'Unknown';
+    const whyText = (() => {
+        const status = dep?.reachability?.status || 'unknown';
+        if (status === 'runtime_used') {
+            return `${dep.name} is used in application code, so this vulnerability can affect runtime exposure if the vulnerable code path is exercised.`;
+        }
+        if (status === 'test_only') {
+            return `${dep?.name || 'This dependency'} appears only in test code, so runtime priority is reduced unless the package is also shipped or invoked outside tests.`;
+        }
+        if (status === 'unused') {
+            return `${dep?.name || 'This dependency'} was not found in source imports. The vulnerability increases intrinsic risk, but runtime priority is reduced.`;
+        }
+        return `Usage for ${dep?.name || 'this dependency'} is unknown, so priority is moderated until runtime exposure is confirmed.`;
+    })();
 
     return (
         <div className="modal-overlay" onClick={onClose}>
@@ -36,6 +52,31 @@ export default function CVEDetailModal({ vuln, onClose, onBack }) {
                         {vuln.is_kev && <span className="badge badge-critical">CISA KEV</span>}
                         {vuln.has_exploit && <span className="badge badge-high">Exploit Available</span>}
                     </div>
+
+                    {vuln.epss_score != null && (
+                        <div className="narrative-box" style={{ marginBottom: '20px' }}>
+                            EPSS {(vuln.epss_score * 100).toFixed(2)}% estimates the probability of exploitation in the next 30 days.
+                            {' '}
+                            <a href={epssReference} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-primary-hover)' }}>
+                                View EPSS signal
+                            </a>
+                        </div>
+                    )}
+
+                    <div style={{ marginBottom: '20px' }}>
+                        <h4 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px' }}>Why this matters here</h4>
+                        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
+                            {whyText} Usage: {usageLabel}. Effective priority: {dep?.priority_score ?? dep?.risk_score ?? 'unknown'}.
+                        </p>
+                    </div>
+
+                    {primaryReference && (
+                        <div style={{ marginBottom: '20px' }}>
+                            <a href={primaryReference} target="_blank" rel="noopener noreferrer" style={{ fontSize: '13px', color: 'var(--accent-primary-hover)' }}>
+                                View CVE details
+                            </a>
+                        </div>
+                    )}
 
                     {/* Description */}
                     <div style={{ marginBottom: '20px' }}>

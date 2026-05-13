@@ -6,7 +6,8 @@ import CVEListModal from '../components/CVEListModal';
 import CVEDetailModal from '../components/CVEDetailModal';
 
 export default function DependencyDetail() {
-    const { name } = useParams();
+    const params = useParams();
+    const name = params['*'] || params.name || '';
     const [dep, setDep] = useState(null);
     const [loading, setLoading] = useState(true);
     const [showCVEList, setShowCVEList] = useState(false);
@@ -29,15 +30,54 @@ export default function DependencyDetail() {
     const reach = dep.reachability || {};
     const prov = dep.provenance || {};
     const factors = expl.factors || [];
-    const vulns = dep.vulnerabilities || [];
+    const sections = expl.sections || {};
+    const vulns = [...(dep.vulnerabilities || [])].sort((a, b) => {
+        if (Number(b.is_kev) !== Number(a.is_kev)) return Number(b.is_kev) - Number(a.is_kev);
+        if ((b.epss_score || 0) !== (a.epss_score || 0)) return (b.epss_score || 0) - (a.epss_score || 0);
+        return (b.cvss_score || 0) - (a.cvss_score || 0);
+    });
+    const provenanceParents = (prov.introduced_by || []).filter(p => p !== 'root');
+    const parentText = provenanceParents.length > 0
+        ? provenanceParents.join(', ')
+        : (dep.introduced_by || 'Direct');
 
     const riskClass = (dep.risk_level || 'low').toLowerCase();
+    const effectivePriority = dep.priority_score ?? dep.effective_priority ?? dep.risk_score ?? 0;
+    const usageSection = sections.usage || sections.reachability;
+    const usageLabel = reach.display_label || usageSection?.display_label || ({
+        runtime_used: 'Used in Application',
+        test_only: 'Used in Tests',
+        unused: 'Not Used',
+        unknown: 'Unknown',
+        reachable: 'Used in Application',
+        unreachable: 'Not Used',
+    }[reach.status] || 'Unknown');
+    const usageTooltip = reach.tooltip || usageSection?.tooltip || reach.reason || '';
+    const usageBadgeClass = (status) => {
+        if (status === 'runtime_used' || status === 'reachable') return 'badge-critical';
+        if (status === 'unused' || status === 'unreachable') return 'badge-low';
+        return 'badge-medium';
+    };
+    const usageDotClass = (status) => {
+        if (status === 'runtime_used' || status === 'reachable') return 'red';
+        if (status === 'unused' || status === 'unreachable') return 'green';
+        return 'yellow';
+    };
 
     const formatNumber = (n) => {
         if (n == null) return '-';
         if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
         return String(n);
     };
+
+    const explanationRows = [
+        ['Severity', sections.severity],
+        ['Usage', usageSection],
+        ['Dependency Path', sections.dependency_context],
+        ['Graph Impact', sections.graph_impact],
+        ['Context', sections.context],
+        ['Final Interpretation', sections.final_interpretation],
+    ].filter(([, section]) => section && section.text);
 
     return (
         <div className="dep-detail">
@@ -51,16 +91,13 @@ export default function DependencyDetail() {
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px', flexWrap: 'wrap' }}>
                         <span className="dep-detail-version">{dep.version}</span>
                         <span className={`badge badge-${riskClass}`}>{dep.risk_level}</span>
-                        <span className={`badge ${dep.type === 'production' ? 'badge-info' : 'badge-low'}`}>
-                            {dep.type}
+                        <span className="badge badge-info" title={dep.priority_reason || ''}>
+                            Effective Priority {effectivePriority}
                         </span>
                         <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{dep.ecosystem}</span>
-                        {reach.status === 'reachable' && (
-                            <span className="badge badge-critical">Reachable</span>
-                        )}
-                        {reach.status === 'unreachable' && (
-                            <span className="badge badge-low">Unreachable</span>
-                        )}
+                        <span className={`badge ${usageBadgeClass(reach.status)}`} title={usageTooltip}>
+                            {usageLabel}
+                        </span>
                     </div>
                 </div>
             </div>
@@ -71,7 +108,7 @@ export default function DependencyDetail() {
                     {/* Risk Analysis - New Model */}
                     <div className="card">
                         <div className="card-title">Risk Analysis (6-Factor Model)</div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '20px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '12px', marginBottom: '20px' }}>
                             <div style={{ textAlign: 'center' }}>
                                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Technical Risk</div>
                                 <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--danger)' }}>{expl.technical_risk || 0}</div>
@@ -88,7 +125,16 @@ export default function DependencyDetail() {
                                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Final Risk</div>
                                 <div style={{ fontSize: '24px', fontWeight: 700 }}>{dep.risk_score}</div>
                             </div>
+                            <div style={{ textAlign: 'center' }}>
+                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Effective Priority</div>
+                                <div style={{ fontSize: '24px', fontWeight: 700 }}>{effectivePriority}</div>
+                            </div>
                         </div>
+                        {dep.priority_reason && (
+                            <div className="narrative-box" style={{ marginBottom: '16px' }}>
+                                {dep.priority_reason}
+                            </div>
+                        )}
 
                         {factors.length > 0 && <RiskBreakdownChart factors={factors} />}
 
@@ -123,11 +169,60 @@ export default function DependencyDetail() {
                         )}
                     </div>
 
-                    {/* Narrative */}
-                    {expl.narrative && (
+                    {/* Structured Explanation */}
+                    {explanationRows.length > 0 && (
                         <div className="card">
                             <div className="card-title">Risk Explanation</div>
-                            <div className="narrative-box">{expl.narrative}</div>
+                            <div className="structured-explanation">
+                                {explanationRows.map(([title, section]) => (
+                                    <div key={title} className="explanation-section">
+                                        <div className="explanation-section-title">{title}</div>
+                                        <div className="structured-text">{section.text}</div>
+                                        {title === 'Severity' && section.cves?.length > 0 && (
+                                            <div className="explanation-tags">
+                                                {section.cves.slice(0, 8).map(cve => (
+                                                    <span key={cve} className="badge badge-critical">{cve}</span>
+                                                ))}
+                                            </div>
+                                        )}
+                                        {title === 'Severity' && section.cve_reference && (
+                                            <a
+                                                href={section.cve_reference}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                style={{ display: 'inline-block', marginTop: '8px', fontSize: '12px', color: 'var(--accent-primary-hover)' }}
+                                            >
+                                                View CVE details
+                                            </a>
+                                        )}
+                                        {title === 'Severity' && section.epss_reference && (
+                                            <a
+                                                href={section.epss_reference}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                style={{ display: 'inline-block', marginTop: '8px', marginLeft: section.cve_reference ? '12px' : 0, fontSize: '12px', color: 'var(--accent-primary-hover)' }}
+                                            >
+                                                View EPSS signal
+                                            </a>
+                                        )}
+                                        {title === 'Usage' && section.usage?.length > 0 && (
+                                            <div className="reachability-usage-list" style={{ marginTop: '8px' }}>
+                                                {section.usage.slice(0, 3).map((u, i) => (
+                                                    <div key={i} className="reachability-usage-item">
+                                                        <span className="reachability-file">{u.file}</span>
+                                                        <span className="reachability-line">line {u.line}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                        {title === 'Graph Impact' && section.interpretation && (
+                                            <div className="structured-text" style={{ marginTop: '6px', color: 'var(--text-primary)' }}>
+                                                {section.interpretation}
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
                         </div>
                     )}
 
@@ -136,7 +231,7 @@ export default function DependencyDetail() {
                         <div className="card-title">Dependency Provenance</div>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
                             <div className="sidebar-metric">
-                                <span className="sidebar-metric-label">Type</span>
+                                <span className="sidebar-metric-label">Relationship</span>
                                 <span className="sidebar-metric-value">
                                     {prov.is_direct ? 'Direct Dependency' : 'Transitive Dependency'}
                                 </span>
@@ -155,9 +250,7 @@ export default function DependencyDetail() {
                             <div className="sidebar-metric">
                                 <span className="sidebar-metric-label">Parent(s)</span>
                                 <span className="sidebar-metric-value">
-                                    {(prov.introduced_by && prov.introduced_by.length > 0)
-                                        ? prov.introduced_by.join(', ')
-                                        : (dep.introduced_by || 'direct')}
+                                    {parentText}
                                 </span>
                             </div>
                         </div>
@@ -186,14 +279,14 @@ export default function DependencyDetail() {
                         )}
                     </div>
 
-                    {/* Reachability Section */}
+                    {/* Usage Section */}
                     <div className="card">
-                        <div className="card-title">Code Reachability</div>
+                        <div className="card-title">Usage Analysis</div>
                         <div style={{ display: 'flex', gap: '16px', alignItems: 'center', marginBottom: '12px' }}>
                             <div className="sidebar-status">
-                                <span className={`status-dot ${reach.status === 'reachable' ? 'red' : reach.status === 'unreachable' ? 'green' : 'yellow'}`}></span>
-                                <span style={{ fontWeight: 600, textTransform: 'capitalize' }}>
-                                    {reach.status || 'Unknown'}
+                                <span className={`status-dot ${usageDotClass(reach.status)}`}></span>
+                                <span style={{ fontWeight: 600 }} title={usageTooltip}>
+                                    {usageLabel}
                                 </span>
                             </div>
                             {reach.reason && (
@@ -229,6 +322,9 @@ export default function DependencyDetail() {
                     {/* Blast Radius */}
                     <div className="card">
                         <div className="card-title">Graph Impact / Blast Radius</div>
+                        <p className="structured-text" style={{ marginBottom: '12px' }}>
+                            Blast radius combines downstream count, centrality, and depth.
+                        </p>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
                             <div style={{ textAlign: 'center' }}>
                                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Score</div>
@@ -249,6 +345,33 @@ export default function DependencyDetail() {
                     </div>
 
                     {/* Vulnerabilities */}
+                    {dep.upgrade_recommendation && (
+                        <div className="card">
+                            <div className="card-title">Upgrade Recommendation</div>
+                            <div className="upgrade-box">
+                                <div className="sidebar-metric">
+                                    <span className="sidebar-metric-label">Current Version</span>
+                                    <span className="sidebar-metric-value">{dep.upgrade_recommendation.current_version}</span>
+                                </div>
+                                <div className="sidebar-metric">
+                                    <span className="sidebar-metric-label">Minimum Fix for Highest-Risk CVE</span>
+                                    <span className="sidebar-metric-value" style={{ color: 'var(--success)' }}>
+                                        {dep.upgrade_recommendation.minimum_fix_version || 'Not derivable'}
+                                    </span>
+                                </div>
+                                <div className="sidebar-metric">
+                                    <span className="sidebar-metric-label">Recommended Version</span>
+                                    <span className="sidebar-metric-value" style={{ color: 'var(--success)' }}>
+                                        {dep.upgrade_recommendation.recommended_version || 'latest supported stable version'}
+                                    </span>
+                                </div>
+                                <p className="structured-text" style={{ marginTop: '10px' }}>
+                                    {dep.upgrade_recommendation.text}
+                                </p>
+                            </div>
+                        </div>
+                    )}
+
                     {vulns.length > 0 && (
                         <div className="card">
                             <div className="card-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -280,13 +403,18 @@ export default function DependencyDetail() {
                     <div className="card">
                         <div className="card-title">Dependency Information</div>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                            {dep.version_warning && (
+                                <div className="warning-box" style={{ gridColumn: '1 / -1' }}>
+                                    {dep.version_warning}
+                                </div>
+                            )}
                             <div className="sidebar-metric">
                                 <span className="sidebar-metric-label">Depth</span>
                                 <span className="sidebar-metric-value">{dep.depth}</span>
                             </div>
                             <div className="sidebar-metric">
                                 <span className="sidebar-metric-label">Introduced By</span>
-                                <span className="sidebar-metric-value">{dep.introduced_by || 'Direct'}</span>
+                                <span className="sidebar-metric-value">{parentText}</span>
                             </div>
                             <div className="sidebar-metric">
                                 <span className="sidebar-metric-label">Manifest</span>
@@ -335,10 +463,10 @@ export default function DependencyDetail() {
                                 </div>
                             </div>
                             <div className="sidebar-metric">
-                                <span className="sidebar-metric-label">Code Reachability</span>
+                                <span className="sidebar-metric-label">Usage</span>
                                 <div className="sidebar-status">
-                                    <span className={`status-dot ${reach.status === 'reachable' ? 'red' : reach.status === 'unreachable' ? 'green' : 'yellow'}`}></span>
-                                    <span style={{ textTransform: 'capitalize' }}>{reach.status || 'Unknown'}</span>
+                                    <span className={`status-dot ${usageDotClass(reach.status)}`}></span>
+                                    <span title={usageTooltip}>{usageLabel}</span>
                                 </div>
                             </div>
                         </div>
@@ -419,7 +547,7 @@ export default function DependencyDetail() {
                         </div>
                         <div className="sidebar-panel-body">
                             <div className="sidebar-metric">
-                                <span className="sidebar-metric-label">README</span>
+                                <span className="sidebar-metric-label">Package metadata README</span>
                                 <div className="sidebar-status">
                                     <span className={`status-dot ${eco.has_readme ? 'green' : 'red'}`}></span>
                                     <span>{eco.has_readme ? 'Present' : 'Missing'}</span>
@@ -437,10 +565,10 @@ export default function DependencyDetail() {
                                 </div>
                             </div>
                             <div className="sidebar-metric">
-                                <span className="sidebar-metric-label">Single Maintainer</span>
+                                <span className="sidebar-metric-label">Registry maintainer count</span>
                                 <div className="sidebar-status">
                                     <span className={`status-dot ${eco.single_maintainer ? 'yellow' : 'green'}`}></span>
-                                    <span>{eco.single_maintainer ? 'Yes (risk)' : 'No'}</span>
+                                    <span>{eco.maintainer_count ? `${eco.maintainer_count} listed` : 'Unknown'}</span>
                                 </div>
                             </div>
                         </div>
@@ -459,6 +587,7 @@ export default function DependencyDetail() {
             {showCVEDetail && (
                 <CVEDetailModal
                     vuln={showCVEDetail}
+                    dep={dep}
                     onClose={() => setShowCVEDetail(null)}
                     onBack={() => { setShowCVEDetail(null); setShowCVEList(true); }}
                 />

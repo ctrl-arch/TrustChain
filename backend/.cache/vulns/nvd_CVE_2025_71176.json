@@ -1,1 +1,1 @@
-{"timestamp": 1776964759.4195068, "result": {"description": "pytest through 9.0.2 on UNIX relies on directories with the /tmp/pytest-of-{user} name pattern, which allows local users to cause a denial of service or possibly gain privileges.", "cwes": [{"id": "CWE-379", "name": null}]}}
+{"timestamp": 1777994602.2663524, "result": {"description": "pytest through 9.0.2 on UNIX relies on directories with the /tmp/pytest-of-{user} name pattern, which allows local users to cause a denial of service or possibly gain privileges.", "cwes": [{"id": "CWE-379", "name": null}]}}

@@ -1,7 +1,11 @@
 import React from 'react';
 
 export default function CVEListModal({ dep, onClose, onViewDetail }) {
-    const vulns = dep.vulnerabilities || [];
+    const vulns = [...(dep.vulnerabilities || [])].sort((a, b) => {
+        if (Number(b.is_kev) !== Number(a.is_kev)) return Number(b.is_kev) - Number(a.is_kev);
+        if ((b.epss_score || 0) !== (a.epss_score || 0)) return (b.epss_score || 0) - (a.epss_score || 0);
+        return (b.cvss_score || 0) - (a.cvss_score || 0);
+    });
 
     const getSeverityClass = (sev) => {
         const s = (sev || '').toLowerCase();

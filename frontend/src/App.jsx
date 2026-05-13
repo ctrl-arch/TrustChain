@@ -27,12 +27,12 @@ export default function App() {
                 <main className="main-content">
                     <Routes>
                         <Route path="/" element={<Dashboard />} />
-                        <Route path="/dependency/:name" element={<DependencyDetail />} />
+                        <Route path="/dependency/*" element={<DependencyDetail />} />
                         <Route path="/graph" element={<GraphView />} />
                     </Routes>
                 </main>
                 <footer className="app-footer">
-                    <p>TrustChain v2.0 | Dependency Risk Intelligence Platform</p>
+                    <p>TrustChain v3.0 | Dependency Risk Intelligence Platform</p>
                 </footer>
             </div>
         </BrowserRouter>

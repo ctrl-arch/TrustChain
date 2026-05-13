@@ -27,6 +27,20 @@ SKIP_DIRS = {
 # Max files to scan to avoid extremely long processing
 MAX_FILES = 2000
 
+USAGE_LABELS = {
+    "runtime_used": "Used in Application",
+    "test_only": "Used in Tests",
+    "unused": "Not Used",
+    "unknown": "Unknown",
+}
+
+USAGE_TOOLTIPS = {
+    "runtime_used": "Static analysis found imports in application source files.",
+    "test_only": "Static analysis found imports only in test files.",
+    "unused": "Static analysis did not find imports for this dependency.",
+    "unknown": "Static analysis could not determine usage for this dependency.",
+}
+
 
 class ReachabilityEngine:
     """Analyzes source code to determine if dependencies are reachable (actually used)."""
@@ -61,9 +75,12 @@ class ReachabilityEngine:
 
             if not relevant_files:
                 for dep in deps:
+                    status = "unknown"
                     results[dep["name"]] = {
                         "reachable": None,
-                        "status": "unknown",
+                        "status": status,
+                        "display_label": USAGE_LABELS[status],
+                        "tooltip": USAGE_TOOLTIPS[status],
                         "usage": [],
                         "reason": "No source files found for ecosystem",
                     }
@@ -75,24 +92,33 @@ class ReachabilityEngine:
                 try:
                     usage = self._find_usage(dep_name, eco, relevant_files, repo_dir)
                     if usage:
+                        status = self._classify_usage(usage)
                         results[dep_name] = {
-                            "reachable": True,
-                            "status": "reachable",
+                            "reachable": status == "runtime_used",
+                            "status": status,
+                            "display_label": USAGE_LABELS[status],
+                            "tooltip": USAGE_TOOLTIPS[status],
                             "usage": usage,
-                            "reason": f"Found {len(usage)} import(s) in source code",
+                            "reason": self._usage_reason(status, usage),
                         }
                     else:
+                        status = "unused"
                         results[dep_name] = {
                             "reachable": False,
-                            "status": "unreachable",
+                            "status": status,
+                            "display_label": USAGE_LABELS[status],
+                            "tooltip": USAGE_TOOLTIPS[status],
                             "usage": [],
                             "reason": "No imports found in source code",
                         }
                 except Exception as e:
                     logger.debug("Reachability check failed for %s: %s", dep_name, e)
+                    status = "unknown"
                     results[dep_name] = {
                         "reachable": None,
-                        "status": "unknown",
+                        "status": status,
+                        "display_label": USAGE_LABELS[status],
+                        "tooltip": USAGE_TOOLTIPS[status],
                         "usage": [],
                         "reason": f"Analysis error: {str(e)}",
                     }
@@ -151,6 +177,36 @@ class ReachabilityEngine:
                 break
 
         return usage
+
+    def _classify_usage(self, usage):
+        """Classify usage based on whether imports appear in runtime or test files."""
+        if not usage:
+            return "unused"
+        has_runtime = any(not self._is_test_path(item.get("file", "")) for item in usage)
+        return "runtime_used" if has_runtime else "test_only"
+
+    def _usage_reason(self, status, usage):
+        count = len(usage or [])
+        if status == "runtime_used":
+            runtime_count = sum(1 for item in usage if not self._is_test_path(item.get("file", "")))
+            return f"Found {runtime_count} runtime import(s) and {count - runtime_count} test import(s)"
+        if status == "test_only":
+            return f"Found {count} import(s), all in test files"
+        if status == "unused":
+            return "No imports found in source code"
+        return "Usage analysis was inconclusive"
+
+    def _is_test_path(self, rel_path):
+        path = (rel_path or "").replace("\\", "/").lower()
+        parts = [p for p in path.split("/") if p]
+        filename = parts[-1] if parts else path
+        if any(part in {"test", "tests", "__tests__", "spec", "specs"} for part in parts):
+            return True
+        if filename.startswith("test_") or filename.endswith("_test.py"):
+            return True
+        if any(filename.endswith(suffix) for suffix in (".test.js", ".test.jsx", ".test.ts", ".test.tsx", ".spec.js", ".spec.jsx", ".spec.ts", ".spec.tsx")):
+            return True
+        return False
 
     def _build_patterns(self, dep_name, ecosystem):
         """Build regex patterns to detect import of a dependency."""

@@ -1,0 +1,1 @@
+{"timestamp": 1777994685.431458, "result": {"description": "The django.forms.ImageField class in the form system in Django before 1.3.2 and 1.4.x before 1.4.1 completely decompresses image data during image validation, which allows remote attackers to cause a denial of service (memory consumption) by uploading an image file.", "cwes": [{"id": "CWE-20", "name": null}]}}

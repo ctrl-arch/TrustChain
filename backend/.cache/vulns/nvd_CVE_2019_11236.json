@@ -1,0 +1,1 @@
+{"timestamp": 1777994670.2457592, "result": {"description": "In the urllib3 library through 1.24.1 for Python, CRLF injection is possible if the attacker controls the request parameter.", "cwes": [{"id": "CWE-93", "name": null}]}}

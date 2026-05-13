@@ -17,6 +17,19 @@ export async function scanRepo(url, token, context) {
     return resp.json();
 }
 
+export async function computeContext(context) {
+    const resp = await fetch(`${API_BASE}/context`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(context),
+    });
+    if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        throw new Error(err.detail || `Context calculation failed with status ${resp.status}`);
+    }
+    return resp.json();
+}
+
 export async function getProgress() {
     const resp = await fetch(`${API_BASE}/progress`);
     return resp.json();

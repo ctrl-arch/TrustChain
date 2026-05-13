@@ -1,0 +1,1 @@
+{"timestamp": 1778657676.2088437, "result": {"description": "jQuery before 3.4.0, as used in Drupal, Backdrop CMS, and other products, mishandles jQuery.extend(true, {}, ...) because of Object.prototype pollution. If an unsanitized source object contained an enumerable __proto__ property, it could extend the native Object.prototype.", "cwes": [{"id": "CWE-1321", "name": null}]}}

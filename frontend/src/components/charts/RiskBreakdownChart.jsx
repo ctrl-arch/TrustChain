@@ -7,7 +7,7 @@ export default function RiskBreakdownChart({ factors }) {
     // Build display arrays from copies (never mutate original)
     const displayFactors = [...factors].reverse();
     const names = displayFactors.map(f => f.name);
-    const scores = displayFactors.map(f => f.raw_score);
+    const scores = displayFactors.map(f => f.weighted_score || 0);
 
     const option = {
         tooltip: {
@@ -22,17 +22,17 @@ export default function RiskBreakdownChart({ factors }) {
                 const f = displayFactors[idx];
                 if (!f) return '';
                 const rawPct = (f.raw_score * 100).toFixed(1);
-                return `<strong>${f.name}</strong><br/>Raw: ${rawPct}%<br/>Weighted: ${f.weighted_score.toFixed(1)}<br/>Weight: ${(f.weight * 100).toFixed(0)}%<br/>${f.description}`;
+                return `<strong>${f.name}</strong><br/>Raw: ${rawPct}%<br/>Contribution: ${f.weighted_score.toFixed(1)}<br/>Weight: ${(f.weight * 100).toFixed(0)}%<br/>${f.description}`;
             },
         },
         grid: { left: '3%', right: '6%', bottom: '3%', top: '3%', containLabel: true },
         xAxis: {
             type: 'value',
-            max: 1,
+            max: 25,
             axisLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } },
             axisLabel: {
                 color: '#64748b', fontFamily: 'Inter', fontSize: 10,
-                formatter: (v) => (v * 100).toFixed(0) + '%',
+                formatter: (v) => v.toFixed(0),
             },
             splitLine: { lineStyle: { color: 'rgba(255,255,255,0.04)' } },
         },
@@ -55,7 +55,7 @@ export default function RiskBreakdownChart({ factors }) {
             data: scores.map((v, i) => ({
                 value: v,
                 itemStyle: {
-                    color: v >= 0.7 ? '#ef4444' : v >= 0.4 ? '#f97316' : v >= 0.2 ? '#eab308' : '#22c55e',
+                    color: v >= 15 ? '#ef4444' : v >= 8 ? '#f97316' : v >= 3 ? '#eab308' : '#22c55e',
                     borderRadius: [0, 3, 3, 0],
                 },
             })),

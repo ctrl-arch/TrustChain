@@ -19,6 +19,8 @@ const EXPOSURES = ['Internal', 'Customer Facing', 'Public API', 'Internet Facing
 
 const DATA_SENSITIVITIES = ['PII', 'Financial Data', 'Credentials'];
 
+const ENVIRONMENTS = ['Production', 'Staging', 'Development'];
+
 export default function Dashboard() {
     // Wizard step: 'context' or 'scan' or 'results'
     const [step, setStep] = useState('context');
@@ -40,6 +42,7 @@ export default function Dashboard() {
     const [selectedAppTypes, setSelectedAppTypes] = useState([]);
     const [selectedExposure, setSelectedExposure] = useState('Internal');
     const [selectedDataSensitivity, setSelectedDataSensitivity] = useState([]);
+    const [selectedEnvironment, setSelectedEnvironment] = useState('Production');
 
     useEffect(() => {
         getResults().then(d => {
@@ -85,6 +88,7 @@ export default function Dashboard() {
                 exposure: selectedExposure,
                 data_sensitivity: selectedDataSensitivity,
                 app_types: selectedAppTypes,
+                environment: selectedEnvironment,
             };
             const result = await scanRepo(url, token, context);
             setData(result);
@@ -107,7 +111,7 @@ export default function Dashboard() {
     };
 
     const handleDepClick = (dep) => {
-        navigate(`/dependency/${encodeURIComponent(dep.name)}`);
+        navigate(`/dependency/${encodeURIComponent(dep.id || dep.name)}`);
     };
 
     const handleCVEClick = (dep) => {
@@ -197,11 +201,19 @@ export default function Dashboard() {
                         </div>
                     </div>
 
-                    {/* Context Preview */}
-                    <div className="context-preview">
-                        <div className="context-preview-item">
-                            <span className="context-preview-label">Context Multiplier</span>
-                            <span className="context-preview-value">{computeContextPreview(selectedExposure, selectedDataSensitivity, selectedAppTypes)}x</span>
+                    {/* Environment */}
+                    <div className="context-section">
+                        <label className="context-label">Environment <span className="context-hint">(select one)</span></label>
+                        <div className="context-chips">
+                            {ENVIRONMENTS.map(e => (
+                                <button
+                                    key={e}
+                                    className={`context-chip ${selectedEnvironment === e ? 'selected' : ''}`}
+                                    onClick={() => setSelectedEnvironment(e)}
+                                >
+                                    {e}
+                                </button>
+                            ))}
                         </div>
                     </div>
 
@@ -261,8 +273,8 @@ export default function Dashboard() {
                                 Data: <strong>{selectedDataSensitivity.join(', ')}</strong>
                             </span>
                         )}
-                        <span className="context-summary-pill highlight">
-                            Multiplier: <strong>{computeContextPreview(selectedExposure, selectedDataSensitivity, selectedAppTypes)}x</strong>
+                        <span className="context-summary-pill">
+                            Environment: <strong>{selectedEnvironment}</strong>
                         </span>
                     </div>
 
@@ -340,11 +352,6 @@ export default function Dashboard() {
                         <span className={`badge badge-${data.repository_risk_level?.toLowerCase()}`}>
                             {data.repository_risk_level}
                         </span>
-                        {data.repo_metadata?.description && (
-                            <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                                {data.repo_metadata.description}
-                            </span>
-                        )}
                         <div style={{ flex: 1 }}></div>
                         <button className="btn-secondary" onClick={handleNewScan} style={{ fontSize: '12px' }}>
                             New Scan
@@ -352,11 +359,16 @@ export default function Dashboard() {
                     </div>
 
                     {/* Context indicator */}
-                    {data.context && data.context.value > 1.0 && (
+                    {data.context && (
                         <div className="context-summary-bar" style={{ marginBottom: '16px' }}>
                             <span className="context-summary-pill highlight">
                                 Context Multiplier: <strong>{data.context.value}x</strong>
                             </span>
+                            {data.context.environment_label && (
+                                <span className="context-summary-pill">
+                                    Environment: <strong>{data.context.environment_label}</strong>
+                                </span>
+                            )}
                             {data.context.exposure_label && data.context.exposure_label !== 'Internal' && (
                                 <span className="context-summary-pill">
                                     {data.context.exposure_label}
@@ -374,7 +386,7 @@ export default function Dashboard() {
                     {/* Summary Cards */}
                     <div className="summary-grid">
                         <div className="summary-card info">
-                            <div className="card-title">Risk Score</div>
+                            <div className="card-title">Repository Priority</div>
                             <div className="card-value">{data.repository_risk_score}</div>
                             <div className="card-subtitle">out of 100</div>
                         </div>
@@ -386,46 +398,82 @@ export default function Dashboard() {
                         <div className="summary-card critical">
                             <div className="card-title">Critical</div>
                             <div className="card-value" style={{ color: 'var(--critical)' }}>{data.critical_count}</div>
-                            <div className="card-subtitle">critical risk</div>
+                            <div className="card-subtitle">critical priority</div>
                         </div>
                         <div className="summary-card high">
                             <div className="card-title">High</div>
                             <div className="card-value" style={{ color: 'var(--high)' }}>{data.high_count}</div>
-                            <div className="card-subtitle">high risk</div>
+                            <div className="card-subtitle">high priority</div>
                         </div>
                         <div className="summary-card medium">
                             <div className="card-title">Medium</div>
                             <div className="card-value" style={{ color: 'var(--medium)' }}>{data.medium_count}</div>
-                            <div className="card-subtitle">medium risk</div>
+                            <div className="card-subtitle">medium priority</div>
                         </div>
                     </div>
+
+                    {/* Repository Score Explanation */}
+                    {data.repository_explanation && (
+                        <div className="card" style={{ marginBottom: '24px' }}>
+                            <div className="card-title">Repository Score Explanation</div>
+                            <div className="repo-explanation-grid">
+                                <div className="sidebar-metric">
+                                    <span className="sidebar-metric-label">Dependencies</span>
+                                    <span className="sidebar-metric-value">{data.repository_explanation.dependency_count ?? data.total_dependencies}</span>
+                                </div>
+                                <div className="sidebar-metric">
+                                    <span className="sidebar-metric-label">Vulnerable Packages</span>
+                                    <span className="sidebar-metric-value">{data.repository_explanation.vulnerable_packages ?? data.vulnerable_dependencies}</span>
+                                </div>
+                                <div className="sidebar-metric">
+                                    <span className="sidebar-metric-label">High-Priority Packages</span>
+                                    <span className="sidebar-metric-value">{data.repository_explanation.high_priority_dependencies ?? data.repository_explanation.high_risk_dependencies ?? 0}</span>
+                                </div>
+                                <div className="sidebar-metric">
+                                    <span className="sidebar-metric-label">Context Effect</span>
+                                    <span className="sidebar-metric-value">{Number(data.repository_explanation.context_multiplier || 1).toFixed(2)}x</span>
+                                </div>
+                            </div>
+                            <p className="structured-text" style={{ marginTop: '12px' }}>
+                                {data.repository_explanation.context_effect}
+                            </p>
+                            <p className="structured-text" style={{ marginTop: '8px' }}>
+                                {data.repository_explanation.summary}
+                            </p>
+                            {data.repository_explanation.top_priority_dependencies?.length > 0 && (
+                                <p className="structured-text" style={{ marginTop: '8px' }}>
+                                    Top priority dependencies: {data.repository_explanation.top_priority_dependencies.map(d => d.name).join(', ')}
+                                </p>
+                            )}
+                        </div>
+                    )}
 
                     {/* Charts Grid */}
                     <div className="charts-grid">
                         <div className="chart-card">
                             <div className="chart-header">
-                                <span className="chart-title">Repository Risk Score</span>
+                                <span className="chart-title">Repository Priority Score</span>
                             </div>
                             <RiskGauge score={data.repository_risk_score} level={data.repository_risk_level} />
                         </div>
 
                         <div className="chart-card">
                             <div className="chart-header">
-                                <span className="chart-title">Severity Distribution</span>
+                                <span className="chart-title">Priority Distribution</span>
                             </div>
                             <SeverityChart data={data} />
                         </div>
 
                         <div className="chart-card">
                             <div className="chart-header">
-                                <span className="chart-title">Top Risky Dependencies</span>
+                                <span className="chart-title">Top Priority Dependencies</span>
                             </div>
                             <TopRiskyChart dependencies={data.dependencies} />
                         </div>
 
                         <div className="chart-card">
                             <div className="chart-header">
-                                <span className="chart-title">Risk Heatmap (Risk vs Blast Radius)</span>
+                                <span className="chart-title">Priority Heatmap (Effective Priority vs Blast Radius)</span>
                             </div>
                             <RiskHeatmap dependencies={data.dependencies} />
                         </div>
@@ -484,6 +532,7 @@ export default function Dashboard() {
             {showCVEDetail && (
                 <CVEDetailModal
                     vuln={showCVEDetail}
+                    dep={selectedDep}
                     onClose={() => setShowCVEDetail(null)}
                     onBack={() => { setShowCVEDetail(null); setShowCVEList(true); }}
                 />
@@ -497,29 +546,4 @@ export default function Dashboard() {
             )}
         </div>
     );
-}
-
-// Helper to compute preview of context multiplier on client side
-function computeContextPreview(exposure, dataSensitivity, appTypes) {
-    const exposureMap = {
-        'Internal': 1.0, 'Customer Facing': 1.2, 'Public API': 1.3, 'Internet Facing': 1.5,
-    };
-    const dataMap = {
-        'PII': 1.2, 'Financial Data': 1.3, 'Credentials': 1.4,
-    };
-    const appMap = {
-        'Internal Tool': 1.0, 'SaaS': 1.1, 'Marketplace': 1.2, 'AI/ML System': 1.2,
-        'Financial System': 1.4, 'Healthcare': 1.4, 'Critical Infrastructure': 1.5,
-        'Identity and Authentication': 1.5,
-    };
-
-    const expVal = exposureMap[exposure] || 1.0;
-    const dsVal = dataSensitivity.length > 0
-        ? Math.max(...dataSensitivity.map(d => dataMap[d] || 1.0))
-        : 1.0;
-    const atVal = appTypes.length > 0
-        ? Math.max(...appTypes.map(a => appMap[a] || 1.0))
-        : 1.0;
-
-    return Math.min(1.5, expVal * dsVal * atVal).toFixed(2);
 }

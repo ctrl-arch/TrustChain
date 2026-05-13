@@ -1,0 +1,1 @@
+{"timestamp": 1778309622.3445766, "result": {"description": "axios is vulnerable to Inefficient Regular Expression Complexity", "cwes": [{"id": "CWE-1333", "name": null}, {"id": "CWE-400", "name": null}]}}

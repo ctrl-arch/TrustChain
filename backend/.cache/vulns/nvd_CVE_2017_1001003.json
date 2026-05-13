@@ -1,0 +1,1 @@
+{"timestamp": 1778053442.6506999, "result": {"description": "math.js before 3.17.0 had an issue where private properties such as a constructor could be replaced by using unicode characters when creating an object.", "cwes": [{"id": "CWE-88", "name": null}, {"id": "CWE-20", "name": null}]}}

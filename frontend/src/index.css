@@ -810,6 +810,60 @@ body {
   color: var(--text-secondary);
 }
 
+.structured-explanation {
+  display: grid;
+  gap: 12px;
+}
+
+.explanation-section {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+}
+
+.explanation-section-title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.structured-text {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.explanation-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.upgrade-box,
+.warning-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+}
+
+.warning-box {
+  border-color: rgba(251, 191, 36, 0.3);
+  color: var(--warning);
+  font-size: 13px;
+}
+
+.repo-explanation-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
 /* ---- Vulnerability List ---- */
 .vuln-list {
   display: flex;
@@ -1191,6 +1245,7 @@ body {
   .charts-grid { grid-template-columns: 1fr; }
   .dep-detail-grid { grid-template-columns: 1fr; }
   .wizard-step-label { display: none; }
+  .repo-explanation-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 768px) {
@@ -1201,4 +1256,5 @@ body {
   .context-card { padding: 20px; }
   .context-chips { gap: 6px; }
   .context-chip { padding: 6px 12px; font-size: 12px; }
+  .repo-explanation-grid { grid-template-columns: 1fr; }
 }

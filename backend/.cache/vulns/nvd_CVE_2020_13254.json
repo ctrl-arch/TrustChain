@@ -1,0 +1,1 @@
+{"timestamp": 1778657774.6985545, "result": {"description": "An issue was discovered in Django 2.2 before 2.2.13 and 3.0 before 3.0.7. In cases where a memcached backend does not perform key validation, passing malformed cache keys could result in a key collision, and potential data leakage.", "cwes": [{"id": "CWE-295", "name": null}]}}

@@ -1,0 +1,1 @@
+{"timestamp": 1778309716.801155, "result": {"description": "The package handlebars before 4.7.7 are vulnerable to Prototype Pollution when selecting certain compiling options to compile templates coming from an untrusted source.", "cwes": [{"id": "CWE-1321", "name": null}]}}

@@ -1,0 +1,1 @@
+{"timestamp": 1778309785.2940726, "result": {"description": "Lodash versions prior to 4.17.21 are vulnerable to Regular Expression Denial of Service (ReDoS) via the toNumber, trim and trimEnd functions.", "cwes": []}}

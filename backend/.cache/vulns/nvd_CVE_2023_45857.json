@@ -1,0 +1,1 @@
+{"timestamp": 1778309654.2383518, "result": {"description": "An issue discovered in Axios 1.5.1 inadvertently reveals the confidential XSRF-TOKEN stored in cookies by including it in the HTTP header X-XSRF-TOKEN for every request made to any host allowing attackers to view sensitive information.", "cwes": [{"id": "CWE-352", "name": null}]}}

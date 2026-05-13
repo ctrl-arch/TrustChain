@@ -1,0 +1,1 @@
+{"timestamp": 1778310010.15905, "result": {"description": "serve-static serves static files. serve-static passes untrusted user input - even after sanitizing it - to redirect() may execute untrusted code. This issue is patched in serve-static 1.16.0.", "cwes": [{"id": "CWE-79", "name": null}]}}

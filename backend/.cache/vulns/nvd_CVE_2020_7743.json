@@ -1,0 +1,1 @@
+{"timestamp": 1778053446.892769, "result": {"description": "The package mathjs before 7.5.1 are vulnerable to Prototype Pollution via the deepExtend function that runs upon configuration updates.", "cwes": [{"id": "CWE-1321", "name": null}]}}

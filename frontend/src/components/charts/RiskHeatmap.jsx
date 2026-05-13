@@ -6,10 +6,12 @@ export default function RiskHeatmap({ dependencies }) {
         name: d.name,
         value: [
             d.blast_radius?.score || 0,
-            d.risk_score || 0,
+            d.priority_score ?? d.risk_score ?? 0,
             d.cve_count || 0,
         ],
         risk_level: d.risk_level,
+        risk_score: d.risk_score || 0,
+        priority_score: d.priority_score ?? d.risk_score ?? 0,
     }));
 
     const option = {
@@ -18,7 +20,7 @@ export default function RiskHeatmap({ dependencies }) {
             borderColor: 'rgba(255,255,255,0.1)',
             textStyle: { color: '#f1f5f9', fontFamily: 'Inter', fontSize: 13 },
             formatter: (p) => {
-                return `<strong>${p.data.name}</strong><br/>Blast Radius: ${p.data.value[0]}<br/>Risk Score: ${p.data.value[1]}<br/>CVEs: ${p.data.value[2]}`;
+                return `<strong>${p.data.name}</strong><br/>Blast Radius: ${p.data.value[0]}<br/>Effective Priority: ${p.data.priority_score}<br/>Intrinsic Risk: ${p.data.risk_score}<br/>CVEs: ${p.data.value[2]}`;
             },
         },
         grid: { left: '10%', right: '8%', bottom: '12%', top: '8%' },
@@ -34,7 +36,7 @@ export default function RiskHeatmap({ dependencies }) {
             splitLine: { lineStyle: { color: 'rgba(255,255,255,0.04)' } },
         },
         yAxis: {
-            name: 'Dependency Risk',
+            name: 'Effective Priority',
             nameLocation: 'center',
             nameGap: 40,
             nameTextStyle: { color: '#94a3b8', fontFamily: 'Inter', fontSize: 12 },
@@ -58,10 +60,10 @@ export default function RiskHeatmap({ dependencies }) {
             data: points,
             itemStyle: {
                 color: (p) => {
-                    const rl = p.data.risk_level;
-                    if (rl === 'Critical') return '#ef4444';
-                    if (rl === 'High') return '#f97316';
-                    if (rl === 'Medium') return '#eab308';
+                    const priority = p.data.priority_score || 0;
+                    if (priority >= 75) return '#ef4444';
+                    if (priority >= 50) return '#f97316';
+                    if (priority >= 25) return '#eab308';
                     return '#22c55e';
                 },
                 shadowBlur: 6,

@@ -1,0 +1,1 @@
+{"timestamp": 1778309669.3921883, "result": {"description": "nodejs ejs versions older than 2.5.3 is vulnerable to remote code execution due to weak input validation in ejs.renderFile() function", "cwes": [{"id": "CWE-20", "name": null}]}}

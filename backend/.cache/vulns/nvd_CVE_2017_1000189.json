@@ -1,0 +1,1 @@
+{"timestamp": 1778309672.3069048, "result": {"description": "nodejs ejs version older than 2.5.5 is vulnerable to a denial-of-service due to weak input validation in the ejs.renderFile()", "cwes": [{"id": "CWE-20", "name": null}]}}

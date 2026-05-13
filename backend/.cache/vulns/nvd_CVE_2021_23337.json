@@ -1,0 +1,1 @@
+{"timestamp": 1778309788.713473, "result": {"description": "Lodash versions prior to 4.17.21 are vulnerable to Command Injection via the template function.", "cwes": [{"id": "CWE-94", "name": null}]}}

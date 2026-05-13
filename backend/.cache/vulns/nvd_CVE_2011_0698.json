@@ -1,0 +1,1 @@
+{"timestamp": 1777994704.6095102, "result": {"description": "Directory traversal vulnerability in Django 1.1.x before 1.1.4 and 1.2.x before 1.2.5 on Windows might allow remote attackers to read or execute files via a / (slash) character in a key in a session cookie, related to session replays.", "cwes": [{"id": "CWE-22", "name": null}]}}

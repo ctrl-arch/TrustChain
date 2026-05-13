@@ -13,6 +13,7 @@ import requests
 logger = logging.getLogger("trustchain.vuln")
 
 CACHE_TTL = 3600
+CACHE_SCHEMA_VERSION = 2
 RATE_LIMIT_DELAY = 0.25
 OSV_API_URL = "https://api.osv.dev/v1/query"
 EPSS_API_URL = "https://api.first.org/data/v1/epss"
@@ -55,15 +56,26 @@ class VulnClient:
             raw_vulns = resp.json().get("vulns", [])
             vulns = [self._normalize(v) for v in raw_vulns]
 
-            # Enrich with EPSS and KEV
+            # Enrich with EPSS and KEV for every CVE alias returned by OSV.
             for vuln in vulns:
-                cve_id = self._get_cve_id(vuln)
-                if cve_id:
-                    vuln["epss_score"], vuln["epss_percentile"] = self._fetch_epss(cve_id)
-                    vuln["is_kev"] = self._check_kev(cve_id)
+                cve_ids = vuln.get("cves") or self._get_cve_ids(vuln)
+                epss_values = []
+                epss_percentiles = []
+                for cve_id in cve_ids:
+                    epss_score, epss_percentile = self._fetch_epss(cve_id)
+                    if epss_score is not None:
+                        epss_values.append(epss_score)
+                    if epss_percentile is not None:
+                        epss_percentiles.append(epss_percentile)
+                    if self._check_kev(cve_id):
+                        vuln["is_kev"] = True
 
-                    # Try NVD for better description
-                    nvd_data = self._fetch_nvd(cve_id)
+                vuln["epss_score"] = max(epss_values) if epss_values else None
+                vuln["epss_percentile"] = max(epss_percentiles) if epss_percentiles else None
+
+                if cve_ids:
+                    # Try NVD for better description and CWE data.
+                    nvd_data = self._fetch_nvd(cve_ids[0])
                     if nvd_data:
                         if nvd_data.get("description") and len(nvd_data["description"]) > len(vuln.get("details") or ""):
                             vuln["details"] = nvd_data["description"]
@@ -78,25 +90,27 @@ class VulnClient:
             return []
 
     def _get_cve_id(self, vuln):
-        """Extract CVE ID from vulnerability."""
+        """Extract the primary CVE ID from vulnerability."""
+        cves = self._get_cve_ids(vuln)
+        return cves[0] if cves else None
+
+    def _get_cve_ids(self, vuln):
+        """Extract all CVE IDs from a normalized vulnerability."""
+        cves = list(vuln.get("cves") or [])
         if vuln.get("id", "").startswith("CVE-"):
-            return vuln["id"]
+            cves.append(vuln["id"])
         for alias in vuln.get("aliases", []):
             if alias.startswith("CVE-"):
-                return alias
-        return None
+                cves.append(alias)
+        return sorted(dict.fromkeys(cves))
 
     def _normalize(self, vuln):
         """Normalize raw OSV vulnerability data."""
         vuln_id = vuln.get("id", "")
         aliases = vuln.get("aliases", [])
+        cves = self._extract_cves(vuln_id, aliases)
 
-        cve_id = None
-        for alias in aliases:
-            if alias.startswith("CVE-"):
-                cve_id = alias
-                break
-
+        cve_id = cves[0] if cves else None
         display_id = cve_id or vuln_id
         severity_data = self._extract_severity(vuln)
         fixed_versions = self._extract_fixed_versions(vuln)
@@ -115,9 +129,15 @@ class VulnClient:
                     if "fixed" in event:
                         affected_versions += f", < {event['fixed']}"
 
+        normalized_aliases = []
+        for alias in [vuln_id] + aliases:
+            if alias and alias not in normalized_aliases and alias != display_id:
+                normalized_aliases.append(alias)
+
         return {
             "id": display_id,
-            "aliases": [vuln_id] + aliases if vuln_id not in aliases else aliases,
+            "cves": cves,
+            "aliases": normalized_aliases,
             "summary": vuln.get("summary", ""),
             "details": vuln.get("details", vuln.get("summary", "No description available.")),
             "severity": severity_data.get("severity", "UNKNOWN"),
@@ -135,6 +155,13 @@ class VulnClient:
             "published": vuln.get("published", ""),
             "modified": vuln.get("modified", ""),
         }
+
+    def _extract_cves(self, vuln_id, aliases):
+        cves = []
+        for value in [vuln_id] + list(aliases or []):
+            if isinstance(value, str) and value.startswith("CVE-") and value not in cves:
+                cves.append(value)
+        return cves
 
     def _extract_severity(self, vuln):
         result = {"severity": "UNKNOWN", "cvss_score": None, "cvss_vector": None, "cvss_metrics": None}
@@ -377,7 +404,10 @@ class VulnClient:
         try:
             with open(path, "r") as f:
                 data = json.load(f)
-            if time.time() - data.get("timestamp", 0) < CACHE_TTL:
+            if (
+                data.get("schema_version") == CACHE_SCHEMA_VERSION
+                and time.time() - data.get("timestamp", 0) < CACHE_TTL
+            ):
                 return data["vulns"]
         except Exception:
             pass
@@ -387,7 +417,11 @@ class VulnClient:
         path = self._cache_key(package, version, ecosystem)
         try:
             with open(path, "w") as f:
-                json.dump({"timestamp": time.time(), "vulns": vulns}, f)
+                json.dump({
+                    "schema_version": CACHE_SCHEMA_VERSION,
+                    "timestamp": time.time(),
+                    "vulns": vulns,
+                }, f)
         except Exception as e:
             logger.debug("Cache write error: %s", e)
 

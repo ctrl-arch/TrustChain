@@ -1,0 +1,1 @@
+{"timestamp": 1778657793.6183085, "result": {"description": "In Django 2.2 before 2.2.21, 3.1 before 3.1.9, and 3.2 before 3.2.1, MultiPartParser, UploadedFile, and FieldFile allowed directory traversal via uploaded files with suitably crafted file names.", "cwes": [{"id": "CWE-22", "name": null}]}}

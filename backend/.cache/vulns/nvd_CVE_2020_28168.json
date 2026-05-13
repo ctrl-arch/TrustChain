@@ -1,0 +1,1 @@
+{"timestamp": 1778309604.1605227, "result": {"description": "Axios NPM package 0.21.0 contains a Server-Side Request Forgery (SSRF) vulnerability where an attacker is able to bypass a proxy by providing a URL that responds with a redirect to a restricted host or IP address.", "cwes": [{"id": "CWE-918", "name": null}]}}

@@ -1,0 +1,1 @@
+{"timestamp": 1778309682.0094247, "result": {"description": "nodejs ejs version older than 2.5.5 is vulnerable to a Cross-site-scripting in the ejs.renderFile() resulting in code injection", "cwes": [{"id": "CWE-79", "name": null}]}}

@@ -1,0 +1,1 @@
+{"timestamp": 1778309821.0829108, "result": {"description": "The moment module before 2.19.3 for Node.js is prone to a regular expression denial of service via a crafted date string, a different vulnerability than CVE-2016-4055.", "cwes": [{"id": "CWE-400", "name": null}]}}

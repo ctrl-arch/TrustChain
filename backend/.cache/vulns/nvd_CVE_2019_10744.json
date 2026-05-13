@@ -1,0 +1,1 @@
+{"timestamp": 1778309799.1968403, "result": {"description": "Versions of lodash lower than 4.17.12 are vulnerable to Prototype Pollution. The function defaultsDeep could be tricked into adding or modifying properties of Object.prototype using a constructor payload.", "cwes": [{"id": "CWE-1321", "name": null}]}}

@@ -1,0 +1,1 @@
+{"timestamp": 1778309765.3217292, "result": {"description": "The JS-YAML module before 2.0.5 for Node.js parses input without properly considering the unsafe !!js/function tag, which allows remote attackers to execute arbitrary code via a crafted string that triggers an eval operation.", "cwes": [{"id": "CWE-20", "name": null}]}}

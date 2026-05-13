@@ -3,7 +3,7 @@ TrustChain - Pydantic Models
 All data structures for the dependency risk intelligence platform.
 """
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from typing import List, Optional, Dict, Any
 
 
@@ -11,6 +11,7 @@ class ContextConfig(BaseModel):
     exposure: str = "Internal"
     data_sensitivity: List[str] = []
     app_types: List[str] = []
+    environment: str = "Development"
 
 
 class ScanRequest(BaseModel):
@@ -25,7 +26,7 @@ class RepoMetadata(BaseModel):
     full_name: str
     url: str
     description: str = ""
-    environment: str = "production"
+    environment: str = ""
     ecosystems: List[str] = []
 
 
@@ -52,6 +53,7 @@ class CVSSMetrics(BaseModel):
 
 class Vulnerability(BaseModel):
     id: str
+    cves: List[str] = []
     aliases: List[str] = []
     summary: Optional[str] = None
     details: Optional[str] = None
@@ -96,6 +98,28 @@ class EcosystemSignals(BaseModel):
     version_hygiene_score: float = 0
     release_cadence_score: float = 0
 
+    @field_validator("license", mode="before")
+    @classmethod
+    def normalize_license(cls, value):
+        if value is None:
+            return None
+        if isinstance(value, str):
+            return value or None
+        if isinstance(value, dict):
+            for key in ("type", "name", "url"):
+                item = value.get(key)
+                if isinstance(item, str) and item.strip():
+                    return item.strip()
+            return "Unknown"
+        if isinstance(value, list):
+            parts = []
+            for item in value:
+                normalized = cls.normalize_license(item)
+                if normalized and normalized not in parts:
+                    parts.append(normalized)
+            return ", ".join(parts) if parts else None
+        return str(value)
+
 
 class RiskFactor(BaseModel):
     name: str
@@ -115,11 +139,15 @@ class BlastRadius(BaseModel):
     depth_score: float = 0
     score: float = 0
     level: str = "Low"
+    explanation: str = ""
+    interpretation: str = ""
 
 
 class ReachabilityInfo(BaseModel):
     reachable: Optional[bool] = None
     status: str = "unknown"
+    display_label: str = "Unknown"
+    tooltip: str = "Usage could not be determined from static analysis."
     usage: List[Dict[str, Any]] = []
     reason: str = ""
 
@@ -138,9 +166,12 @@ class ContextResult(BaseModel):
     exposure: float = 1.0
     data_sensitivity: float = 1.0
     app_type: float = 1.0
+    environment: float = 1.0
     exposure_label: str = "Internal"
     data_sensitivity_labels: List[str] = []
     app_type_labels: List[str] = []
+    environment_label: str = "Development"
+    explanation: str = ""
 
 
 class RiskExplanation(BaseModel):
@@ -151,24 +182,38 @@ class RiskExplanation(BaseModel):
     ecosystem_risk: float = 0
     dependency_risk: float = 0
     priority_score: float = 0
+    effective_priority: float = 0
+    priority_cap: float = 100
+    priority_reason: str = ""
     blast_radius_score: float = 0
     factors: List[RiskFactor] = []
     narrative: str = ""
+    sections: Dict[str, Any] = {}
 
 
 class Dependency(BaseModel):
+    id: Optional[str] = None
     name: str
     version: str
-    type: str = "production"
+    type: str = "dependency"
     ecosystem: str = "PyPI"
     depth: int = 0
     introduced_by: Optional[str] = None
+    parents: List[str] = []
     manifest: str = ""
     version_spec: str = ""
     risk_score: float = 0
     risk_level: str = "Low"
     priority_score: float = 0
+    effective_priority: float = 0
+    priority_cap: float = 100
+    priority_reason: str = ""
     cve_count: int = 0
+    cves: List[str] = []
+    cvss_score: float = 0
+    epss_score: float = 0
+    kev_flag: bool = False
+    severity_breakdown: Dict[str, int] = {}
     vulnerabilities: List[Vulnerability] = []
     ecosystem_signals: Optional[EcosystemSignals] = None
     blast_radius: Optional[BlastRadius] = None
@@ -176,6 +221,8 @@ class Dependency(BaseModel):
     reachability: Optional[ReachabilityInfo] = None
     provenance: Optional[ProvenanceInfo] = None
     recommended_version: Optional[str] = None
+    upgrade_recommendation: Optional[Dict[str, Any]] = None
+    version_warning: Optional[str] = None
 
 
 class GraphNode(BaseModel):
@@ -183,10 +230,15 @@ class GraphNode(BaseModel):
     label: str
     version: str
     depth: int = 0
-    type: str = "production"
+    type: str = "dependency"
     risk_score: float = 0
     risk_level: str = "Low"
+    priority_score: float = 0
+    effective_priority: float = 0
+    priority_cap: float = 100
+    priority_reason: str = ""
     cve_count: int = 0
+    vulnerability_count: int = 0
     blast_radius: float = 0
     is_root: bool = False
 
@@ -206,6 +258,7 @@ class ScanResult(BaseModel):
     repository_risk_score: float = 0
     repository_risk_level: str = "Low"
     risk_summary: str = ""
+    repository_explanation: Dict[str, Any] = {}
     scan_timestamp: str = ""
     dependencies: List[Dependency] = []
     dependency_graph: Optional[DependencyGraph] = None

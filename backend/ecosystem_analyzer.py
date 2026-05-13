@@ -14,6 +14,28 @@ DORMANT_THRESHOLD_DAYS = 365
 LOW_ADOPTION_STARS = 50
 
 
+def normalize_license(value):
+    """Normalize registry/GitHub license metadata to a string or None."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        return value or None
+    if isinstance(value, dict):
+        for key in ("type", "name", "url"):
+            item = value.get(key)
+            if isinstance(item, str) and item.strip():
+                return item.strip()
+        return "Unknown"
+    if isinstance(value, list):
+        parts = []
+        for item in value:
+            normalized = normalize_license(item)
+            if normalized and normalized not in parts:
+                parts.append(normalized)
+        return ", ".join(parts) if parts else None
+    return str(value)
+
+
 class EcosystemAnalyzer:
 
     def __init__(self, github_token=None):
@@ -87,13 +109,13 @@ class EcosystemAnalyzer:
             if maintainer:
                 unique_people.add(maintainer.strip().lower())
 
-            signals["maintainer_count"] = max(len(unique_people), 1)
-            if signals["maintainer_count"] <= 1:
+            signals["maintainer_count"] = len(unique_people) if unique_people else None
+            if signals["maintainer_count"] == 1:
                 signals["single_maintainer"] = True
-                signals["details"].append("Single maintainer detected (bus-factor risk)")
+                signals["details"].append("Registry metadata lists one maintainer")
 
             # License
-            signals["license"] = info.get("license", None)
+            signals["license"] = normalize_license(info.get("license", None))
 
             # Release history
             release_dates = []
@@ -156,13 +178,13 @@ class EcosystemAnalyzer:
 
             # Maintainer count
             maintainers = data.get("maintainers", [])
-            signals["maintainer_count"] = len(maintainers) if maintainers else 1
-            if len(maintainers) <= 1:
+            signals["maintainer_count"] = len(maintainers) if maintainers else None
+            if len(maintainers) == 1:
                 signals["single_maintainer"] = True
-                signals["details"].append("Single npm maintainer (bus-factor risk)")
+                signals["details"].append("Registry metadata lists one npm maintainer")
 
             # License
-            signals["license"] = data.get("license", None)
+            signals["license"] = normalize_license(data.get("license", None))
 
             # Release history
             time_map = data.get("time", {})
@@ -229,7 +251,7 @@ class EcosystemAnalyzer:
             signals["forks"] = repo_data.get("forks_count", 0)
             signals["open_issues"] = repo_data.get("open_issues_count", 0)
             signals["has_readme"] = True  # If repo exists, usually has README
-            signals["license"] = repo_data.get("license", {}).get("spdx_id") if repo_data.get("license") else signals["license"]
+            signals["license"] = normalize_license(repo_data.get("license")) or signals["license"]
 
             if signals["stars"] and signals["stars"] < LOW_ADOPTION_STARS:
                 signals["low_adoption"] = True
@@ -313,11 +335,12 @@ class EcosystemAnalyzer:
         dist_score = 0
         if signals["single_maintainer"]:
             dist_score += 60
-        mc = signals.get("maintainer_count") or 1
-        if mc <= 1:
-            dist_score += 20
-        elif mc <= 3:
-            dist_score += 10
+        mc = signals.get("maintainer_count")
+        if mc is not None:
+            if mc <= 1:
+                dist_score += 20
+            elif mc <= 3:
+                dist_score += 10
         contrib = signals.get("contributors") or 0
         if contrib < 5:
             dist_score += 20

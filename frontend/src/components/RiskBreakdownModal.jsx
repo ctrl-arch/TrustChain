@@ -4,6 +4,16 @@ import RiskBreakdownChart from './charts/RiskBreakdownChart';
 export default function RiskBreakdownModal({ dep, onClose }) {
     const expl = dep.risk_explanation || {};
     const factors = expl.factors || [];
+    const sections = expl.sections || {};
+    const usageSection = sections.usage || sections.reachability;
+    const explanationRows = [
+        ['Severity', sections.severity],
+        ['Usage', usageSection],
+        ['Dependency Path', sections.dependency_context],
+        ['Graph Impact', sections.graph_impact],
+        ['Context', sections.context],
+        ['Final Interpretation', sections.final_interpretation],
+    ].filter(([, section]) => section && section.text);
 
     return (
         <div className="modal-overlay" onClick={onClose}>
@@ -31,6 +41,10 @@ export default function RiskBreakdownModal({ dep, onClose }) {
                             <div className="card-title">Final Risk</div>
                             <div className="card-value">{dep.risk_score}</div>
                         </div>
+                        <div className="card" style={{ flex: '1', minWidth: '100px', textAlign: 'center' }}>
+                            <div className="card-title">Effective Priority</div>
+                            <div className="card-value">{dep.priority_score ?? dep.effective_priority ?? dep.risk_score}</div>
+                        </div>
                     </div>
 
                     {/* Formula display */}
@@ -39,6 +53,11 @@ export default function RiskBreakdownModal({ dep, onClose }) {
                         <div style={{ fontSize: '13px', color: 'var(--text-primary)', fontFamily: 'monospace' }}>
                             Final = Technical({expl.technical_risk || 0}) x EcoMod({(expl.ecosystem_modifier || 1).toFixed(2)}) x Context({(expl.context_multiplier || 1).toFixed(2)}) = <strong>{dep.risk_score}</strong>
                         </div>
+                        {dep.priority_reason && (
+                            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '8px' }}>
+                                Effective priority: <strong>{dep.priority_score ?? dep.effective_priority ?? dep.risk_score}</strong>. {dep.priority_reason}
+                            </div>
+                        )}
                     </div>
 
                     {/* Factor Contributions Chart */}
@@ -80,11 +99,18 @@ export default function RiskBreakdownModal({ dep, onClose }) {
                         </div>
                     )}
 
-                    {/* Narrative */}
-                    {expl.narrative && (
+                    {/* Structured explanation */}
+                    {explanationRows.length > 0 && (
                         <div>
                             <h4 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px' }}>Risk Explanation</h4>
-                            <div className="narrative-box">{expl.narrative}</div>
+                            <div className="structured-explanation">
+                                {explanationRows.map(([title, section]) => (
+                                    <div key={title} className="explanation-section">
+                                        <div className="explanation-section-title">{title}</div>
+                                        <div className="structured-text">{section.text}</div>
+                                    </div>
+                                ))}
+                            </div>
                         </div>
                     )}
                 </div>
